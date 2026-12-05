@@ -19,6 +19,7 @@
         <p data-i18n="menu.trainingDescription">เลือกโหมดการเล่น ติดตามสถิติการฝึก และควบคุมการเทรน AI จากหน้านี้ได้ทันที</p>
         <button type="button" id="custom-unit-open" class="btn btn-outline-info mb-3" data-i18n="custom.title">Custom Units</button>
         <button type="button" id="solo-open" class="btn btn-outline-info mb-3" data-i18n="solo.title">Solo Test</button>
+        <button type="button" id="credits-open" class="btn btn-outline-info mb-3">Credits</button>
         
         <!-- Live AI Training Stats Dashboard -->
         <div class="train-dashboard mb-3">
@@ -508,6 +509,11 @@ document.addEventListener('DOMContentLoaded', function () {
             updateCameraControls();
         });
     }
+
+    var creditsBtn = document.getElementById('credits-open');
+    if (creditsBtn) creditsBtn.addEventListener('click', function () {
+        if (window.ige && ige.playerUi) ige.playerUi.openDialogueModal('t6n4epXCWa');
+    });
 
     var statsPanel = document.getElementById('training-demo-stats');
     var statsToggle = document.getElementById('training-demo-stats-toggle');
