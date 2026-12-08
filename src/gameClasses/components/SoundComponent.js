@@ -118,9 +118,10 @@ var SoundComponent = IgeEntity.extend({
 		if (track.__baseVolume !== undefined) {
 			track.volume = AudioSettings.effectiveMusicVolume(localStorage, track.__baseVolume);
 		}
-		var musicAudible = localStorage.getItem('music') !== 'off' && !AudioSettings.isMuted(localStorage);
+		var musicAudible = AudioSettings.musicShouldPlay(localStorage);
 		if (!musicAudible && !track.paused) {
-			this.stopMusic();
+			// Pause rather than stop, so unmuting resumes from the same position.
+			track.pause();
 		} else if (musicAudible && track.paused && track.__baseVolume !== undefined) {
 			track.play().catch(function (e) {
 				console.log(e);

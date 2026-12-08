@@ -47,7 +47,13 @@ var AudioSettings = (function () {
 		return Math.min(1, baseVolume * (readPercent(storage, 'sound') / 100));
 	}
 
+	// Music may play only when the music switch is on and the player is not muted.
+	function musicShouldPlay(storage) {
+		return storage.getItem('music') !== 'off' && !isMuted(storage);
+	}
+
 	return {
+		musicShouldPlay: musicShouldPlay,
 		effectiveSoundVolume: effectiveSoundVolume,
 		readPercent: readPercent,
 		writePercent: writePercent,

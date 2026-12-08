@@ -1,3 +1,8 @@
+// True only when the entity is a player owned by the client that sent the message.
+function isSenderPlayer(entity, clientId) {
+	return !!entity && entity._category === 'player' && !!entity._stats && entity._stats.clientId === clientId;
+}
+
 var ServerNetworkEvents = {
 
 	/**
@@ -279,20 +284,25 @@ var ServerNetworkEvents = {
 			case 'start': {
 				var requestedBy = ige.$(msg.requestedBy);
 				var acceptedBy = ige.$(msg.acceptedBy);
-				if (requestedBy && acceptedBy && requestedBy._category === 'player' && acceptedBy._category === 'player') {
+				// The client sends start from the accepting player, so the sender must own acceptedBy.
+				// A player already in a trade cannot be pulled into another one.
+				if (requestedBy && acceptedBy && isSenderPlayer(acceptedBy, clientId) && requestedBy._category === 'player' && !requestedBy.isTrading && !acceptedBy.isTrading) {
 					var tradeBetween = { playerA: requestedBy.id(), playerB: acceptedBy.id() }
 					ige.network.send('trade', { type: 'start', between: tradeBetween }, requestedBy._stats.clientId);
 					requestedBy.tradingWith = acceptedBy.id();
 					requestedBy.isTrading = true;
 					acceptedBy.tradingWith = requestedBy.id();
 					acceptedBy.isTrading = true;
+					// A new trade starts unaccepted, so a stale acceptance from an earlier trade cannot be used.
+					delete requestedBy.acceptTrading;
+					delete acceptedBy.acceptTrading;
 				}
 				break;
 			}
 			case 'offer': {
 				var from = ige.$(msg.from);
 				var to = ige.$(msg.to);
-				if (from && to && from._category === 'player' && from._category === 'player' && from.tradingWith === to.id()) {
+				if (from && to && isSenderPlayer(from, clientId) && to._category === 'player' && from.tradingWith === to.id()) {
 					ige.network.send('trade', {
 						type: 'offer',
 						from: msg.from,
@@ -306,7 +316,8 @@ var ServerNetworkEvents = {
 				var acceptedBy = ige.$(msg.acceptedBy);
 				var acceptedFor = ige.$(msg.acceptedFor);
 
-				if (acceptedBy && acceptedFor) {
+				// Both players must be trading with each other, so an accept cannot touch a third player's trade.
+				if (acceptedBy && acceptedFor && isSenderPlayer(acceptedBy, clientId) && acceptedBy.tradingWith === acceptedFor.id() && acceptedFor.tradingWith === acceptedBy.id()) {
 					if (!acceptedBy.acceptTrading) {
 						ige.chat.sendToRoom("1", "Trading has been accepted by " + acceptedBy._stats.name, acceptedFor._stats.clientId);
 					}
@@ -385,6 +396,9 @@ var ServerNetworkEvents = {
 			case 'cancel': {
 				var playerA = ige.$(msg.cancleBy);
 				var playerB = ige.$(msg.cancleTo);
+				// Only a player in this trade may cancel it, and only for the pair that is trading together.
+				if (!playerA || !playerB || playerA.tradingWith !== playerB.id()) break;
+				if (!isSenderPlayer(playerA, clientId) && !isSenderPlayer(playerB, clientId)) break;
 				if (playerA) {
 					delete playerA.isTrading;
 					delete playerA.tradingWith;
@@ -470,7 +484,7 @@ var ServerNetworkEvents = {
 
 	_onSwapInventory: function (data, clientId) {
 		var player = ige.game.getPlayerByClientId(clientId);
-		var unit = player.getSelectedUnit();
+		var unit = player ? player.getSelectedUnit() : null;
 		if (player && unit && unit._stats) {
 			var itemIds = _.cloneDeep(unit._stats.itemIds);
 			var fromItem = ige.$(itemIds[data.from]);
@@ -606,6 +620,7 @@ var ServerNetworkEvents = {
 			var kickedPlayer = ige.$$('player').find(function (player) {
 				if (player._stats && player._stats.clientId === kickuserId) return true;
 			});
+			if (!kickedPlayer) return;
 			kickedPlayer.streamUpdateData([{ playerJoined: false }]);
 			ige.clusterClient.banUser({
 				userId: userId
@@ -637,6 +652,7 @@ var ServerNetworkEvents = {
 				}
 			}
 
+			if (!kickedPlayer) return;
 			kickedPlayer.streamUpdateData([{ playerJoined: false }]);
 
 			if (ipaddress) {
@@ -664,7 +680,7 @@ var ServerNetworkEvents = {
 			var banPlayer = ige.$$('player').find(function (player) {
 				if (player._stats && player._stats.clientId === kickuserId) return true;
 			});
-			// kickedPlayer.streamUpdateData([{ playerJoined: false }]);
+			if (!banPlayer) return;
 
 			ige.clusterClient.banChat({
 				userId: banPlayer._stats.userId,

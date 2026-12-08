@@ -78,3 +78,10 @@ test('effective sound volume defaults to the base volume and is capped at 1', ()
   assert.equal(AudioSettings.effectiveSoundVolume(memoryStorage(), 0.6), 0.6);
   assert.equal(AudioSettings.effectiveSoundVolume(memoryStorage({ 'sound-volume': '100' }), 1.5), 1);
 });
+
+test('music may play only when music is on and not muted', () => {
+  assert.equal(AudioSettings.musicShouldPlay(memoryStorage({ music: 'on', sound: 'on' })), true);
+  assert.equal(AudioSettings.musicShouldPlay(memoryStorage({ music: 'off', sound: 'on' })), false);
+  assert.equal(AudioSettings.musicShouldPlay(memoryStorage({ music: 'off', sound: 'off' })), false);
+  assert.equal(AudioSettings.musicShouldPlay(memoryStorage({})), true);
+});
