@@ -217,8 +217,9 @@ function resolveImage(value, context) {
 	return { missing: true, expected: manifestEntry ? manifestEntry.item.path : path.join('assets', ref.host, ref.path.slice(1)), key: ref.key, ref };
 }
 
-function removeAudioData(game) {
+function removeAudioData(game, keepAudio = false) {
 	function clean(node) {
+		if (keepAudio) return node;
 		if (Array.isArray(node)) {
 			return node.filter(item => {
 				if (typeof item === 'string') return !audioRef(item);
@@ -389,8 +390,18 @@ function stripBlock(source, marker) {
 	return source;
 }
 
-function stripAudioCode(source) {
-	const patterns = [
+// keepSound: sound build. Only VideoChat is stripped, and the `!window.isDesktopApp` sound
+// guards in src/client.js are unwrapped so the desktop client creates the SoundComponent.
+function stripAudioCode(source, keepSound = false) {
+	const patterns = keepSound ? [
+		[/^[ \t]*['"]\/gameClasses\/components\/ui\/VideoChatComponent(?:\.js)?['"],?[ \t]*$/gm, ''],
+		[/^[ \t]*\{[^\r\n]*name:\s*['"]VideoChatComponent['"][^\r\n]*\},?[ \t]*$/gm, ''],
+		[/^(\s*)if \(!window\.isDesktopApp\) (ige\.addComponent\(SoundComponent\);)\s*$/gm, '$1$2'],
+		[/^(\s*)if \(!window\.isDesktopApp\) (ige\.network\.define\('sound', this\._onSound\);)\s*$/gm, '$1$2'],
+		[/^\s*if \(!window\.isDesktopApp\) ige\.network\.define\('videoChat', this\._onVideoChat\);\s*$/gm, ''],
+		[/^(\s*)if \(!window\.isDesktopApp\) \{(\s*\r?\n\s*ige\.sound\.preLoadSound\(\);\s*\r?\n\s*ige\.sound\.preLoadMusic\(\);)\s*\r?\n\s*\}\s*$/gm, '$1$2'],
+		[/^\s*ige\.network\.define\('videoChat',\s*self\._onSomeBullshit\);\s*$/gm, '']
+	] : [
 		[/^[ \t]*['"]\/gameClasses\/components\/SoundComponent(?:\.js)?['"],?[ \t]*$/gm, ''],
 		[/^[ \t]*\{[^\r\n]*name:\s*['"](?:Sound|VideoChat)Component['"][^\r\n]*\},?[ \t]*$/gm, ''],
 		[/^\s*\['csap',\s*'IgeAudio(?:Component)?',\s*'components\/audio\/[^']+'\],?\s*$/gm, ''],
@@ -404,7 +415,9 @@ function stripAudioCode(source) {
 		[/^\s*'sound',\s*$/gm, '']
 	];
 	for (const [pattern, replacement] of patterns) source = source.replace(pattern, replacement);
-	const handlers = [
+	const handlers = keepSound ? [
+		['\t_onVideoChat: function (data) {', '\n\t_']
+	] : [
 		['\t_onSound: function (data) {', '\n\t_onParticle:'],
 		['\t_onVideoChat: function (data) {', '\n\t_']
 	];
@@ -415,6 +428,7 @@ function stripAudioCode(source) {
 		if (end === -1) throw new Error('Could not find end of handler: ' + startMarker);
 		source = source.slice(0, start) + source.slice(end + 1);
 	}
+	if (keepSound) return source;
 	for (const marker of ['for (soundId in data.sound) {', 'if (newState.sound) {', 'if (this.isPlayingSound) {', 'if (effect.sound) {']) {
 		source = stripBlock(source, marker);
 	}
@@ -434,16 +448,17 @@ function stripAudioCode(source) {
 	return source;
 }
 
-function copyRuntime(repoRoot, stageRoot) {
+function copyRuntime(repoRoot, stageRoot, keepSound = false) {
 	function skip(relative, entry) {
 		const parts = relative.split(/[\\/]/); const name = parts[parts.length - 1]; const ext = path.extname(name).toLowerCase();
-		if (AUDIO.has(ext) || ext === '.pyc' || ext === '.pyo' || /\.(log|pid|tmp)$/i.test(name)) return true;
+		if ((!keepSound && AUDIO.has(ext)) || ext === '.pyc' || ext === '.pyo' || /\.(log|pid|tmp)$/i.test(name)) return true;
 		if (parts.some(part => ['.git', 'node_modules', '__pycache__', 'backups'].includes(part))) return true;
 		if (relative === path.join('src', 'assets') || relative.startsWith(path.join('src', 'assets') + path.sep)) return true;
-		if ([path.join('src', 'game.js'), path.join('src', 'game.json.gz'), path.join('src', 'gameClasses', 'components', 'SoundComponent.js'),
+		if ([path.join('src', 'game.js'), path.join('src', 'game.json.gz'),
+			...(keepSound ? [] : [path.join('src', 'gameClasses', 'components', 'SoundComponent.js')]),
 			path.join('src', 'gameClasses', 'components', 'ui', 'VideoChatComponent.js'), path.join('src', 'templates', 'videochat.ejs')].includes(relative)) return true;
 		if (relative === path.join('engine', 'components', 'physics', 'crash', 'switch.js')) return true;
-		if (relative === path.join('engine', 'components', 'audio') || relative.startsWith(path.join('engine', 'components', 'audio') + path.sep)) return true;
+		if (!keepSound && relative === path.join('engine', 'components', 'audio') || !keepSound && relative.startsWith(path.join('engine', 'components', 'audio') + path.sep)) return true;
 		if (parts[0] === 'server' && parts[1] === 'training') {
 			if (parts.length <= 2) return false;
 			return parts.length !== 3 || !TRAINING_RUNTIME.has(name);
@@ -466,28 +481,29 @@ function copyRuntime(repoRoot, stageRoot) {
 	for (const name of ['server', 'engine', 'src', 'config']) visit(path.join(repoRoot, name), path.join(stageRoot, name), name);
 }
 
-function transformSources(stageRoot) {
+function transformSources(stageRoot, keepSound = false) {
 	const files = ['src/ClientConfig.js', 'server/ServerConfig.js', 'engine/CoreConfig.js', 'src/client.js',
 		'src/gameClasses/ClientNetworkEvents.js', 'src/gameClasses/components/EffectComponent.js',
 		'src/gameClasses/Unit.js', 'src/gameClasses/components/script/ActionComponent.js', 'engine/core/IgeEntity.js', 'server/server.js'];
 	for (const relative of files) {
 		const file = path.join(stageRoot, relative);
 		if (!fs.existsSync(file)) continue;
-		let source = stripAudioCode(fs.readFileSync(file, 'utf8'));
+		let source = stripAudioCode(fs.readFileSync(file, 'utf8'), keepSound);
+		const componentPattern = keepSound ? 'VideoChat' : '(?:Sound|VideoChat)';
 		if (relative === 'src/ClientConfig.js') {
-			source = source.replace(/^[ \t]*['"][^'"]*(?:SoundComponent|VideoChatComponent)\.js['"],?[ \t]*$/gm, '');
+			source = source.replace(new RegExp('^[ \\t]*[\'"][^\'"]*' + (keepSound ? 'VideoChatComponent' : '(?:SoundComponent|VideoChatComponent)') + '\\.js[\'"],?[ \\t]*$', 'gm'), '');
 		}
 		if (relative === 'server/ServerConfig.js') {
-			source = source.replace(/^[ \t]*\{[^\r\n]*name:\s*['"](?:Sound|VideoChat)Component['"][^\r\n]*\},?[ \t]*$/gm, '');
+			source = source.replace(new RegExp('^[ \\t]*\\{[^\\r\\n]*name:\\s*[\'"]' + componentPattern + 'Component[\'"][^\\r\\n]*\\},?[ \\t]*$', 'gm'), '');
 		}
 		if (relative === 'server/server.js') source = source.replace(/^\s*if \(ige\.game\.data\.defaultData\.enableVideoChat\) \{\s*\r?\n\s*ige\.addComponent\(VideoChatComponent\);\s*\r?\n\s*\}\s*$/gm, '');
 		if (relative === 'src/client.js') {
 			source = source.replace(/^[ \t]*ige\.addComponent\(VideoChatComponent\);.*(?:\r?\n|$)/gm, '');
-			source = source.replace(/,\s*['"]sound['"]/g, '');
+			if (!keepSound) source = source.replace(/,\s*['"]sound['"]/g, '');
 			source = source.replace(/\s*src:\s*[^\n,]*coin\.png,/g, "\n\t\t\t\tsrc: '/assets/images/coin.svg',");
 			source = source.replace(/\/assets\/cache\.modd\.io\/asset\/spriteImage\/1560747844626_dot\.png\?version=\$\{version\}/g, '/assets/desktop-fallback/empty.png');
 		}
-		if (relative === 'server/server.js') source = source.replace(/,\s*['"]sound['"]/g, '');
+		if (relative === 'server/server.js' && !keepSound) source = source.replace(/,\s*['"]sound['"]/g, '');
 		fs.writeFileSync(file, source, 'utf8');
 	}
 	const shop = path.join(stageRoot, 'src/gameClasses/components/ShopComponent.js');
@@ -591,6 +607,50 @@ function copyPolicies(repoRoot, stageRoot, stats) {
 	fs.writeFileSync(path.join(stageRoot, 'training-data', 'approved-seed-manifest.json'), JSON.stringify({
 		autoUpdate: true, championVersion, previousVersion, activeVersion: championVersion
 	}, null, 2) + '\n');
+}
+
+// Sound build: copy every audio file game.json points at into the stage at the same
+// /assets/<host>/<path> URL the client requests, and rewrite absolute modd URLs to it.
+function stageAudio(game, context, stats) {
+	const audioFiles = new Map(); const missing = new Set();
+	function resolve(value) {
+		const base = value.split(/[?#]/)[0];
+		let host; let rawPath;
+		if (base.startsWith('/assets/')) {
+			const segments = base.slice('/assets/'.length).split('/'); host = segments.shift(); rawPath = '/' + segments.join('/');
+		} else {
+			const ref = normalizeUrl(value); if (!ref) return null;
+			host = ref.host; rawPath = ref.rawPath;
+		}
+		let decoded = rawPath; try { decoded = decodeURIComponent(rawPath); } catch (error) {}
+		const root = path.resolve(context.repoRoot, 'assets');
+		for (const name of [rawPath, decoded]) {
+			const candidate = path.resolve(root, host, name.split('/').filter(Boolean).join(path.sep));
+			if (inside(root, candidate) && fs.existsSync(candidate) && fs.lstatSync(candidate).isFile()) {
+				return { source: candidate, relative: path.relative(context.repoRoot, candidate) };
+			}
+		}
+		return { missing: path.join('assets', host, decoded.slice(1)) };
+	}
+	function rewrite(node) {
+		if (Array.isArray(node)) return node.map(rewrite);
+		if (node && typeof node === 'object') { for (const [key, child] of Object.entries(node)) node[key] = rewrite(child); return node; }
+		if (typeof node !== 'string' || !audioRef(node)) return node;
+		const found = resolve(node);
+		if (!found) return node;
+		if (found.missing) { missing.add(found.missing); return node; }
+		audioFiles.set(found.relative, found.source);
+		return '/' + found.relative.split(path.sep).map(encodeURIComponent).join('/');
+	}
+	const output = rewrite(game);
+	for (const [relative, source] of audioFiles) {
+		const target = path.join(context.stageRoot, relative);
+		fs.mkdirSync(path.dirname(target), { recursive: true });
+		fs.copyFileSync(source, target);
+		stats.audioBytes += fs.statSync(source).size;
+	}
+	stats.audioFileCount = audioFiles.size; stats.missingAudio = Array.from(missing);
+	return output;
 }
 
 function assertNoAudio(stageRoot, game) {
@@ -734,10 +794,11 @@ function prepareDesktopPackage(options = {}) {
 	const variantName = options.variant || process.env.BATTLEFIGHT_BUILD_VARIANT || 'full';
 	const variant = VARIANTS[variantName];
 	if (!variant) throw new Error('Unknown build variant: ' + variantName);
+	const keepSound = options.sound !== undefined ? !!options.sound : process.env.BATTLEFIGHT_BUILD_SOUND === '1';
 	fs.mkdirSync(stageRoot, { recursive: true });
-	const stats = { files: [], sourceBytes: 0, stagedBytes: 0, pngBytesSaved: 0, missingVisuals: [], fallbackUnitCount: 0, noticeFiles: [] };
-	copyRuntime(repoRoot, stageRoot);
-	transformSources(stageRoot);
+	const stats = { files: [], sourceBytes: 0, stagedBytes: 0, pngBytesSaved: 0, missingVisuals: [], fallbackUnitCount: 0, noticeFiles: [], sound: keepSound, audioFileCount: 0, audioBytes: 0, missingAudio: [] };
+	copyRuntime(repoRoot, stageRoot, keepSound);
+	transformSources(stageRoot, keepSound);
 	const sourceManifest = JSON.parse(fs.readFileSync(path.join(repoRoot, 'src/assets/manifest.json'), 'utf8'));
 	const context = {
 		repoRoot, stageRoot, stats, manifestIndex: makeManifestIndex(sourceManifest, repoRoot),
@@ -753,7 +814,8 @@ function prepareDesktopPackage(options = {}) {
 		const rosterPath = path.join(stageRoot, 'server/training/neural-roster.json');
 		fs.writeFileSync(rosterPath, JSON.stringify({ note: 'Frozen Neural feature roster; build variant ' + variantName, ids: ROSTER_IDS }, null, 2) + '\n');
 	}
-	const game = rewriteGameAssets(removeAudioData(sourceGame), context, stats);
+	let game = rewriteGameAssets(removeAudioData(sourceGame, keepSound), context, stats);
+	if (keepSound) game = stageAudio(game, context, stats);
 	for (const relative of ['assets/images/favicon.png', 'assets/fonts/arcade.ttf']) {
 		const source = path.join(repoRoot, relative);
 		if (!fs.existsSync(source)) throw new Error('Missing required UI file: ' + source);
@@ -777,11 +839,10 @@ function prepareDesktopPackage(options = {}) {
 	const gameText = JSON.stringify(game);
 	fs.writeFileSync(gamePath, gameText, 'utf8');
 	fs.writeFileSync(gamePath + '.gz', zlib.gzipSync(gameText, { level: 9 }));
-	assertNoAudio(stageRoot, game);
-
+	if (!keepSound) assertNoAudio(stageRoot, game);
 	const visualFiles = stats.files.filter(file => file.path.startsWith('assets/') && !file.path.includes('/desktop-vendor/'));
 	const manifest = {
-		generatedAt: new Date().toISOString(), mode: 'offline-desktop', audioFilesIncluded: 0,
+		generatedAt: new Date().toISOString(), mode: 'offline-desktop', audioFilesIncluded: stats.audioFileCount, audioBytes: stats.audioBytes, missingAudio: stats.missingAudio,
 		sourceVisualFileCount: visualFiles.filter(file => !file.generated).length,
 		stagedVisualFileCount: visualFiles.length,
 		sourceVisualBytes: visualFiles.reduce((sum, file) => sum + file.sourceBytes, 0),
@@ -812,6 +873,7 @@ if (require.main === module) {
 			fallbackUnitCount: result.missingUnitCount,
 			missingSourceVisualCount: result.missingVisuals.length,
 			variant: result.variant,
+			sound: result.sound, audioFileCount: result.audioFileCount, audioBytes: result.audioBytes, missingAudioCount: result.missingAudio.length,
 			variantRemoval: result.variantRemoval || null
 		}, null, 2));
 	} catch (error) {
