@@ -55,6 +55,8 @@ For a running evaluation it waits for the current candidate evaluation result, t
 
 `desktop:build:github` builds the GitHub edition, `dist/portable/BattleFight-Portable-1.0.0-no-touhou.exe`, without Reimu & Marisa (Touhou Project fan content, whose guidelines do not list GitHub as a distribution channel). It removes the character, its items, projectiles, animations, create script, menu option and music credits, keeps anything other characters share, and ships the source Neural roster frozen in `server/training/neural-roster.json` so the trained policies still load. `test/desktop-variant.test.js` checks the removal.
 
+`desktop:build:github:sound` (`BATTLEFIGHT_BUILD_SOUND=1`) builds the GitHub edition with audio kept, as `dist/portable/BattleFight-Portable-1.0.0-no-touhou-sound.exe`. Sound and music settings live in `localStorage` (`sound`, `music`, `sound-volume`, `music-volume`); `src/gameClasses/components/AudioSettings.js` holds the pure helpers and `SoundComponent.js` applies them.
+
 Missing visuals or unsupported asset origins can cause preparation failure; do not replace these errors with a silent network dependency. Browser vendor code and Font Awesome webfonts are copied locally. Source readme/licenses are not automatically shipped merely because they exist in the repository; see [notice gaps](licenses.md).
 
 ## Custom editor development

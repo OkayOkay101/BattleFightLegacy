@@ -2,6 +2,15 @@
 
 [ภาษาไทย](../th/release-notes.md) · [Documentation](index.md)
 
+## Sound settings and opt-in sound build
+
+- **Menu and in-game controls:** sound and music on/off toggles and volume sliders. The in-game controls sit below the FPS overlay so they do not overlap it.
+- **Live changes:** music volume and sound toggles apply during play. Looping sounds are rescaled, paused when muted and resumed on unmute.
+- **Build:** the default desktop build still removes audio. `npm run desktop:build:github:sound` keeps it.
+- **Known gap:** a looping sound that the game stopped while muted resumes when unmuted.
+
+**Validation:** `node --test test/audio-settings.test.js test/kill-feed-ui.test.js` passed 15/15. T2 verification gate PASS with mutation 58/60 (0.9667). Commit `10b443b`, merge of `main` in `9d9661f`. Not verified: audible loop playback by ear, and the EXE rebuilt from the final merge commit.
+
 ## 2026-11-25 — Minimal Dark Glass UI Rework
 
 - **Design System (`assets/css/legacy-glass.css`):** Added a unified Minimal Dark Glass stylesheet (`rgba(8, 15, 29, 0.72)` with `backdrop-filter: blur(14px)` and `#38bdf8` cyan accents) across all menus, HUD panels, modals, and the Custom Units / Solo Test editors while preserving all existing DOM IDs.
