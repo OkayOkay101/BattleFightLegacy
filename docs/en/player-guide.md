@@ -69,6 +69,6 @@ Historical exports/reports can use a different zero-death convention and raw win
 
 ## Offline edition and troubleshooting
 
-Standalone bundles visuals and browser dependencies locally, blocks external renderer requests, and removes audio. Model selection persists in the desktop user-data directory. Closing the game window shuts down its owned server process.
+Standalone bundles visuals and browser dependencies locally, blocks external renderer requests, and removes audio by default. The opt-in sound build (`npm run desktop:build:github:sound`, output `BattleFight-Portable-1.0.0-no-touhou-sound.exe`) keeps sound: the menu and in-game controls set sound and music on or off and set their volumes, and changes apply to looping sounds during play. Model selection persists in the desktop user-data directory. Closing the game window shuts down its owned server process.
 
 If a model/sprite fails to load, preserve the startup log and selected model IDs. The desktop log is `desktop-startup.log` under Electron's BattleFight user-data directory, normally `%APPDATA%\BattleFight`. Do not delete local model selections or policies before recording the issue. An unsigned executable can trigger Windows security prompts; the release report identifies the exact artifact and hash.

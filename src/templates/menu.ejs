@@ -19,6 +19,7 @@
         <p data-i18n="menu.trainingDescription">เลือกโหมดการเล่น ติดตามสถิติการฝึก และควบคุมการเทรน AI จากหน้านี้ได้ทันที</p>
         <button type="button" id="custom-unit-open" class="btn btn-outline-info mb-3" data-i18n="custom.title">Custom Units</button>
         <button type="button" id="solo-open" class="btn btn-outline-info mb-3" data-i18n="solo.title">Solo Test</button>
+        <button type="button" id="credits-open" class="btn btn-outline-info mb-3">Credits</button>
         
         <!-- Live AI Training Stats Dashboard -->
         <div class="train-dashboard mb-3">
@@ -80,6 +81,13 @@
             <div id="demo-policy-message" class="small mt-1" role="status" aria-live="polite"></div>
         </div>
 
+        <div class="audio-settings d-flex flex-wrap align-items-center gap-2 mt-2 mb-2" aria-label="Audio settings">
+            <label for="menu-sound-volume" class="mb-0 small">🔊 Sound <output id="menu-sound-volume-value">100</output>%</label>
+            <input type="range" id="menu-sound-volume" min="0" max="100" step="1" value="100" aria-label="Sound volume">
+            <label for="menu-music-volume" class="mb-0 small">🎵 Music <output id="menu-music-volume-value">100</output>%</label>
+            <input type="range" id="menu-music-volume" min="0" max="100" step="1" value="100" aria-label="Music volume">
+            <button type="button" id="menu-audio-mute" class="btn btn-sm btn-outline-info" aria-pressed="false">🔊 Sound on</button>
+        </div>
         <div class="demo-options" role="radiogroup" aria-label="โหมดทดลอง" data-i18n-aria-label="training.mode">
             <label><input type="radio" name="training-demo-mode" value="spectate"><span><strong data-i18n="training.spectate">👁️ ดูบอทสู้ (Spectate)</strong><small data-i18n="training.spectateHelp">ชมการต่อสู้ 3v3 และสลับมุมกล้องตามบอท</small></span></label>
             <label><input type="radio" name="training-demo-mode" value="fight" checked><span><strong data-i18n="training.play">⚔️ ลงสู้เอง (Play Game)</strong><small data-i18n="training.playHelp">เลือกตัวละครแล้วร่วมทีมฟ้าต่อสู้กับทีมแดง</small></span></label>
@@ -508,6 +516,11 @@ document.addEventListener('DOMContentLoaded', function () {
             updateCameraControls();
         });
     }
+
+    var creditsBtn = document.getElementById('credits-open');
+    if (creditsBtn) creditsBtn.addEventListener('click', function () {
+        if (window.ige && ige.playerUi) ige.playerUi.openDialogueModal('t6n4epXCWa');
+    });
 
     var statsPanel = document.getElementById('training-demo-stats');
     var statsToggle = document.getElementById('training-demo-stats-toggle');

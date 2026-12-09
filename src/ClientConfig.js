@@ -17,6 +17,7 @@ var igeClientConfig = {
 		'/gameClasses/components/GameComponent.js',
 		'/gameClasses/components/MapComponent.js',
 		'/gameClasses/components/InventoryComponent.js',
+		'/gameClasses/components/AudioSettings.js',
 		'/gameClasses/components/SoundComponent.js',
 		'/gameClasses/components/ControlComponent.js',
 		'/gameClasses/components/MobileControlsComponent.js',

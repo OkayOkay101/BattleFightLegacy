@@ -1,6 +1,6 @@
 # BattleFight
 
-Top-down 2D team arena game built on the Taro engine, with heuristic and Neural bots, 45 characters in Solo Test, custom units and weapons, and an offline Windows portable build.
+Top-down 2D team arena game built on the Taro engine, based on *Battle! Fight!* from Modd.io, with heuristic and Neural bots, 45 characters in Solo Test, custom units and weapons, and an offline Windows portable build.
 
 **English** · [ภาษาไทย](README_TH.md)
 
@@ -34,6 +34,8 @@ npm install
 npm run desktop:build
 npm run test:desktop
 ```
+
+The default desktop build has no audio. For the opt-in sound build, run `npm run desktop:build:github:sound`, which outputs `BattleFight-Portable-1.0.0-no-touhou-sound.exe`.
 
 ## Documentation and project layout
 

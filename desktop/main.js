@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, dialog, ipcMain, session, utilityProcess } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, session, shell, utilityProcess } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { initializeUserPolicyData } = require('./policy-data');
@@ -42,6 +42,14 @@ function appendLog (message) {
 	} catch (error) {
 		console.error('Could not write BattleFight startup log:', error);
 	}
+}
+
+function openExternalLink (url) {
+	try {
+		const parsed = new URL(url);
+		if (parsed.protocol === 'https:' || parsed.protocol === 'http:') shell.openExternal(parsed.href);
+	} catch (error) {}
+	return { action: 'deny' };
 }
 
 function isPort (value) {
@@ -161,7 +169,7 @@ function createGameWindow (httpUrl) {
 		}
 	});
 
-	gameWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+	gameWindow.webContents.setWindowOpenHandler(({ url }) => openExternalLink(url));
 	gameWindow.webContents.on('will-navigate', (event, url) => {
 		if (new URL(url).origin !== readyHttpOrigin) event.preventDefault();
 	});
@@ -204,7 +212,7 @@ ipcMain.handle('desktop:open-custom-sandbox', async (event, id) => {
 	sandboxWindows.set(id, window);
 	const contentsId = window.webContents.id;
 	sandboxConnections.set(contentsId, { origin, webSocketUrl: wsOrigin });
-	window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+	window.webContents.setWindowOpenHandler(({ url }) => openExternalLink(url));
 	window.webContents.on('will-navigate', (navigation, url) => { if (new URL(url).origin !== origin) navigation.preventDefault(); });
 	window.once('ready-to-show', () => window.show());
 	window.on('closed', async () => {

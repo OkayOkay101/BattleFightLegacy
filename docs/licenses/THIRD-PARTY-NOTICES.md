@@ -16,6 +16,12 @@ The sprites, tilesets and UI images used by the game are in the public domain, a
 - **Visor, the Overlord** — by dol_awp, used with permission.
 - **Dual Assassin** — created with another player, who granted permission to use it in BattleFight only.
 
+## Sound effects
+
+- **Snap sound effects** (`snap-3`, `snap-11`, `snap-9`) — by Snapper4298 on Freesound.org, licensed under Creative Commons Attribution 4.0 (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/ . Sources: https://freesound.org/people/Snapper4298/sounds/177494/ , https://freesound.org/people/Snapper4298/sounds/177502/ , https://freesound.org/people/Snapper4298/sounds/177504/ . Credited in the in-game Credits screen.
+- **Woosh 9** — by ihitokage on Freesound.org, CC0 (https://freesound.org/people/ihitokage/sounds/395353/). Credited in the in-game Credits screen as a courtesy.
+- Other sound effects are listed with their sources in the in-game Credits screen (`/credits`).
+
 ## Engine
 
 BattleFight is built on the Taro engine (MIT License, Copyright (c) 2020 Mod Studio Inc.), which was forked from the Isogenic Game Engine. See `taro/LICENSE`.
