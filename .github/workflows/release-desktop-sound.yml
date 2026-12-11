@@ -1,0 +1,145 @@
+name: Release Desktop Sound (GitHub Edition)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag (leave blank for standalone-YYYY-MM-DD-sound)'
+        required: false
+        default: ''
+        type: string
+      release_name:
+        description: 'Release title (leave blank for default Sound Edition title)'
+        required: false
+        default: ''
+        type: string
+      prerelease:
+        description: 'Mark as pre-release'
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - 'standalone-*-sound'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Windows Portable (Sound) & Publish Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run desktop tests
+        run: npm run test:desktop
+
+      - name: Build GitHub Edition portable EXE with sound
+        run: npm run desktop:build:github:sound
+
+      - name: Prepare release metadata and notes
+        id: meta
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag_name }}
+          INPUT_TITLE: ${{ inputs.release_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          $exe = Get-ChildItem -Path "dist/portable" -Filter "BattleFight-Portable-*-no-touhou-sound.exe" | Select-Object -First 1
+          if (-not $exe) {
+            throw "Built portable sound EXE not found in dist/portable"
+          }
+
+          $today = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd")
+          if ($env:EVENT_NAME -eq "push") {
+            $tag = $env:REF_NAME
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:INPUT_TAG)) {
+            $tag = $env:INPUT_TAG.Trim()
+          } else {
+            $tag = "standalone-$today-sound"
+          }
+
+          if (-not [string]::IsNullOrWhiteSpace($env:INPUT_TITLE)) {
+            $title = $env:INPUT_TITLE.Trim()
+          } else {
+            $title = "BattleFight Sound Edition - $today (GitHub edition)"
+          }
+
+          $hash = (Get-FileHash -Path $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          $sizeBytes = $exe.Length
+          $sizeMB = [math]::Round($sizeBytes / 1MB, 2)
+          $shortSha = $env:COMMIT_SHA.Substring(0, 7)
+
+          $notes = @(
+            "Offline Windows x64 portable build of BattleFight, **GitHub edition (with sound)**. Run ``$($exe.Name)``; no install, Node.js, Python, or internet connection is needed."
+            ""
+            "## What's new"
+            "- **Audio enabled (`BATTLEFIGHT_BUILD_SOUND=1`):** Built with ``npm run desktop:build:github:sound`` so in-game sound effects and music are included."
+            "- **Sound & music controls:** Menu and in-game sound/music toggles, volume sliders, and live mute/volume updates persisted in ``localStorage``."
+            "- **Credits & sound attribution:** Accessible Credits menu with clickable links and sound attributions (`Snapper4298`, `ihitokage`)."
+            "- **GitHub edition:** Reimu & Marisa (Touhou Project fan content) remain excluded to comply with fan-work distribution guidelines."
+            ""
+            "## File"
+            ""
+            "| | |"
+            "|---|---|"
+            "| File | ``$($exe.Name)`` |"
+            "| Size | $sizeBytes bytes ($sizeMB MiB) |"
+            "| SHA256 | ``$hash`` |"
+            "| Signed | No |"
+            "| Source commit | ``$shortSha`` |"
+            ""
+            "### Windows SmartScreen warning / คำเตือน Windows SmartScreen"
+            ""
+            "The EXE is not code-signed, so Windows may show ""Windows protected your PC"" the first time you open it. Verify that the SHA256 matches the value above, then click **More info -> Run anyway**."
+            ""
+            "EXE นี้ยังไม่ได้เซ็นดิจิทัล Windows จึงอาจขึ้นหน้าต่าง ""Windows protected your PC"" ตอนเปิดครั้งแรก ให้ตรวจว่า SHA256 ของไฟล์ตรงกับค่าข้างบน แล้วกด **More info (ข้อมูลเพิ่มเติม) -> Run anyway (เรียกใช้ต่อไป)**"
+            ""
+            '```powershell'
+            "Get-FileHash .\$($exe.Name) -Algorithm SHA256"
+            '```'
+          ) -join "`n"
+
+          Set-Content -Path "release-notes.md" -Value $notes -Encoding UTF8
+
+          "exe_path=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag_name=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "release_name=$title" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          IS_PRERELEASE: ${{ inputs.prerelease }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          RELEASE_NAME: ${{ steps.meta.outputs.release_name }}
+          EXE_PATH: ${{ steps.meta.outputs.exe_path }}
+        run: |
+          $argsList = @(
+            "release", "create", $env:TAG_NAME, $env:EXE_PATH,
+            "--title", $env:RELEASE_NAME,
+            "--notes-file", "release-notes.md"
+          )
+          if ($env:EVENT_NAME -eq "workflow_dispatch") {
+            $argsList += @("--target", $env:COMMIT_SHA)
+          }
+          if ($env:IS_PRERELEASE -eq "true") {
+            $argsList += "--prerelease"
+          }
+          gh @argsList
