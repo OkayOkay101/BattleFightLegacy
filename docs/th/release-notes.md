@@ -2,6 +2,14 @@
 
 [English](../en/release-notes.md) · [สารบัญ](index.md)
 
+## 2026-12-12 — เผยแพร่ Sound Edition (GitHub edition)
+
+- **Release:** [`standalone-2026-12-12-sound`](https://github.com/OkayOkay101/BattleFightLegacy/releases/tag/standalone-2026-12-12-sound) build จาก `28a8659` ด้วย `npm run desktop:build:github:sound` มีเสียงเอฟเฟกต์ เพลง ตัวปรับระดับเสียง และเมนู Credits ไม่มี Reimu & Marisa
+- **ไฟล์:** `BattleFight-Portable-1.0.0-no-touhou-sound.exe` ขนาด 154,242,631 bytes SHA256 `055261aeafaae23bb374d2eae6052d0f7b63cab909d59381128c0b277fc2f02a` Windows x64 ยังไม่เซ็นดิจิทัล
+- **ปัญหาที่ทราบ:** EXE นี้ขาดไฟล์เสียง 9 ไฟล์ เสียงเหล่านี้จึงไม่ดัง: ปืนลูกซอง ปืนกระสุนหมด มินิกัน ปืนพก ไรเฟิล รีโหลด ไอ และเสียงกรีดร้องสองแบบ (`game.json` อ้างถึง `man_cough` และ `man_scream1` หลายจุด) สาเหตุคือไฟล์เสียงไม่ได้เก็บใน Git และเครื่องที่ build ไม่มี `assets/modd.s3.amazonaws.com/sprites/`
+- **ก่อน build แบบมีเสียง:** คัดลอกไฟล์เสียงลง `assets/` ก่อน แล้วตรวจว่าผล build แสดง `missingAudioCount: 0`
+- **ลบ workflow:** ลบ `release-desktop-sound.yml` แล้ว เพราะเครื่องของ GitHub ไม่มีไฟล์เสียง จึงจะเผยแพร่ EXE ที่ไม่มีเสียง
+
 ## 2026-11-25 — ปรับปรุง UI เป็น Minimal Dark Glass
 
 - **ระบบธีมกลาง (`assets/css/legacy-glass.css`):** เพิ่ม stylesheet กลางสไตล์ Minimal Dark Glass (`rgba(8, 15, 29, 0.72)` พร้อม `backdrop-filter: blur(14px)` และสีเน้น Cyan `#38bdf8`) ครอบคลุมหน้าเมนู, HUD, modals, และ Custom Units / Solo Test โดยคง DOM ID เดิมไว้ครบ
